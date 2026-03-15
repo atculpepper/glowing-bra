@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Request Tracker — FlyTradewind</title>
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface2: #f0ede8;
+    --border: rgba(0,0,0,0.09);
+    --border-mid: rgba(0,0,0,0.15);
+    --text: #1a1916;
+    --muted: #6b6860;
+    --hint: #a8a49e;
+    --green: #1D9E75;
+    --green-bg: #E1F5EE;
+    --green-dark: #0F6E56;
+    --blue: #185FA5;
+    --blue-bg: #E6F1FB;
+    --amber: #BA7517;
+    --amber-bg: #FAEEDA;
+    --red: #A32D2D;
+    --red-bg: #FCEBEB;
+    --purple: #3C3489;
+    --purple-bg: #EEEDFE;
+    --radius: 10px;
+    --radius-sm: 6px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* AUTH SCREEN */
+  #auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 24px;
+    padding: 2rem;
+  }
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 2.5rem 3rem;
+    text-align: center;
+    max-width: 400px;
+    width: 100%;
+  }
+  .auth-card .logo {
+    width: 48px;
+    height: 48px;
+    background: var(--text);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.5rem;
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+  }
+  .auth-card h2 { font-size: 20px; font-weight: 500; margin-bottom: 8px; }
+  .auth-card p { color: var(--muted); font-size: 13px; margin-bottom: 1.75rem; line-height: 1.6; }
+  .btn-signin {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--text);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 11px 22px;
+    font-size: 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity .15s;
+  }
+  .btn-signin:hover { opacity: .85; }
+  .btn-signin svg { width: 18px; height: 18px; }
+
+  /* APP */
+  #app { display: none; }
+
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .wordmark {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .04em;
+    color: var(--text);
+  }
+  .divider-v { width: 1px; height: 16px; background: var(--border-mid); }
+  .topbar-title { font-size: 13px; color: var(--muted); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .user-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    background: var(--surface2);
+    border-radius: 20px;
+    padding: 5px 12px 5px 8px;
+  }
+  .user-avatar {
+    width: 22px; height: 22px;
+    background: var(--text);
+    border-radius: 50%;
+    color: white;
+    font-size: 10px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-refresh {
+    display: flex; align-items: center; gap: 6px;
+    background: none; border: 1px solid var(--border-mid);
+    border-radius: var(--radius-sm);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .btn-refresh:hover { background: var(--surface2); color: var(--text); }
+  .btn-refresh svg { width: 13px; height: 13px; }
+
+  .main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+  /* METRICS */
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 1.75rem; }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+  }
+  .metric-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--hint); margin-bottom: 8px; }
+  .metric-value { font-size: 28px; font-weight: 300; color: var(--text); font-family: 'DM Mono', monospace; }
+  .metric-value.accent { color: var(--green); }
+  .metric-sub { font-size: 11px; color: var(--hint); margin-top: 4px; }
+
+  /* CONTROLS */
+  .controls-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 1.25rem;
+  }
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 320px;
+  }
+  .search-wrap svg {
+    position: absolute;
+    left: 10px; top: 50%;
+    transform: translateY(-50%);
+    width: 14px; height: 14px;
+    color: var(--hint);
+    pointer-events: none;
+  }
+  .search-wrap input {
+    width: 100%;
+    padding: 8px 10px 8px 32px;
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s;
+  }
+  .search-wrap input:focus { border-color: var(--text); }
+  .filter-select {
+    padding: 8px 12px;
+    border: 1px solid var(--border-mid);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+    transition: border-color .15s;
+  }
+  .filter-select:focus { border-color: var(--text); }
+  .filter-active { border-color: var(--text) !important; background: var(--surface2) !important; }
+
+  /* TABLE */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { background: var(--surface2); }
+  th {
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    color: var(--hint);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.is-new td { background: rgba(29,158,117,0.04); }
+  tr:hover td { background: var(--surface2); }
+  tr.is-new:hover td { background: rgba(29,158,117,0.08); }
+
+  .col-dot { width: 32px; }
+  .col-type { width: 110px; }
+  .col-name { width: auto; min-width: 180px; }
+  .col-dept { width: 140px; }
+  .col-date { width: 120px; }
+  .col-priority { width: 95px; }
+  .col-status { width: 130px; }
+  .col-approved { width: 100px; }
+
+  .new-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+  }
+
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .badge-project { background: var(--purple-bg); color: var(--purple); }
+  .badge-feature { background: var(--amber-bg); color: var(--amber); }
+  .badge-new-entry { background: var(--green-bg); color: var(--green-dark); font-size: 10px; padding: 2px 7px; margin-left: 6px; }
+
+  .name-primary { font-size: 13px; font-weight: 500; color: var(--text); }
+  .name-secondary { font-size: 11px; color: var(--hint); margin-top: 1px; font-family: 'DM Mono', monospace; }
+
+  .priority-critical { color: var(--red); font-weight: 500; }
+  .priority-high { color: var(--amber); font-weight: 500; }
+  .priority-medium { color: var(--blue); }
+  .priority-low { color: var(--hint); }
+
+  .status-sel {
+    font-size: 12px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-mid);
+    background: var(--surface);
+    cursor: pointer;
+    outline: none;
+    width: 100%;
+    transition: border-color .15s;
+  }
+  .status-sel:focus { border-color: var(--text); }
+  .status-sel.s-new { color: var(--green-dark); border-color: rgba(29,158,117,0.3); background: var(--green-bg); }
+  .status-sel.s-review { color: var(--blue); border-color: rgba(24,95,165,0.3); background: var(--blue-bg); }
+  .status-sel.s-approved { color: #3B6D11; border-color: rgba(59,109,17,0.3); background: #EAF3DE; }
+  .status-sel.s-rejected { color: var(--red); border-color: rgba(163,45,45,0.3); background: var(--red-bg); }
+
+  .approved-yes { color: #3B6D11; font-size: 12px; font-weight: 500; }
+  .approved-no { color: var(--red); font-size: 12px; }
+  .approved-unknown { color: var(--hint); font-size: 12px; }
+
+  /* STATES */
+  .state-block {
+    padding: 3rem 2rem;
+    text-align: center;
+    color: var(--muted);
+  }
+  .state-block .icon { font-size: 32px; margin-bottom: 12px; }
+  .state-block p { font-size: 14px; }
+  .state-block .sub { font-size: 12px; color: var(--hint); margin-top: 4px; }
+
+  .loading-bar {
+    height: 2px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 1.75rem;
+  }
+  .loading-bar-inner {
+    height: 100%;
+    width: 40%;
+    background: var(--text);
+    border-radius: 2px;
+    animation: slide 1.2s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(350%); }
+  }
+
+  .error-banner {
+    background: var(--red-bg);
+    border: 1px solid rgba(163,45,45,0.2);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    font-size: 13px;
+    color: var(--red);
+    margin-bottom: 1.25rem;
+    display: none;
+  }
+
+  .last-updated { font-size: 11px; color: var(--hint); text-align: right; margin-top: 10px; }
+
+  @media (max-width: 768px) {
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .col-dept, .col-approved { display: none; }
+    .main { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="logo">FT</div>
+    <h2>Request Tracker</h2>
+    <p>Sign in with your FlyTradewind Microsoft 365 account to access the project and feature request dashboard.</p>
+    <button class="btn-signin" onclick="signIn()">
+      <svg viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="9" height="9" fill="#F25022"/>
+        <rect x="11" y="1" width="9" height="9" fill="#7FBA00"/>
+        <rect x="1" y="11" width="9" height="9" fill="#00A4EF"/>
+        <rect x="11" y="11" width="9" height="9" fill="#FFB900"/>
+      </svg>
+      Sign in with Microsoft
+    </button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="wordmark">FT</span>
+      <div class="divider-v"></div>
+      <span class="topbar-title">Request Tracker</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn-refresh" onclick="loadData()">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M13.5 8A5.5 5.5 0 1 1 8 2.5c1.8 0 3.4.87 4.4 2.2" stroke-linecap="round"/>
+          <path d="M13.5 2v3h-3" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Refresh
+      </button>
+      <div class="user-pill">
+        <div class="user-avatar" id="user-initials">?</div>
+        <span id="user-name">Loading...</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="loading-bar" class="loading-bar" style="display:none">
+      <div class="loading-bar-inner"></div>
+    </div>
+
+    <div id="error-banner" class="error-banner"></div>
+
+    <div class="metrics-row" id="metrics">
+      <div class="metric-card"><div class="metric-label">Total requests</div><div class="metric-value" id="m-total">—</div></div>
+      <div class="metric-card"><div class="metric-label">New (last 10 days)</div><div class="metric-value accent" id="m-new">—</div></div>
+      <div class="metric-card"><div class="metric-label">Pending review</div><div class="metric-value" id="m-pending">—</div></div>
+      <div class="metric-card"><div class="metric-label">Approved</div><div class="metric-value" id="m-approved">—</div></div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="search-wrap">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14" stroke-linecap="round"/>
+        </svg>
+        <input type="text" id="search" placeholder="Search name, department, requestor…" oninput="renderTable()" />
+      </div>
+      <select class="filter-select" id="f-type" onchange="renderTable()">
+        <option value="">All types</option>
+        <option value="Project Request">Project requests</option>
+        <option value="Feature Request">Feature requests</option>
+      </select>
+      <select class="filter-select" id="f-status" onchange="renderTable()">
+        <option value="">All statuses</option>
+        <option value="New">New</option>
+        <option value="In Review">In Review</option>
+        <option value="Approved">Approved</option>
+        <option value="Rejected">Rejected</option>
+      </select>
+      <select class="filter-select" id="f-recency" onchange="renderTable()">
+        <option value="">All dates</option>
+        <option value="new">Last 10 days</option>
+      </select>
+    </div>
+
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th class="col-dot"></th>
+            <th class="col-type">Type</th>
+            <th class="col-name">Name / Title</th>
+            <th class="col-dept">Department</th>
+            <th class="col-date">Submitted</th>
+            <th class="col-priority">Priority</th>
+            <th class="col-approved">Approved</th>
+            <th class="col-status">Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div id="table-state" class="state-block" style="display:none"></div>
+    </div>
+    <div class="last-updated" id="last-updated"></div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ────────────────────────────────────────────────────────────────
+const TENANT = 'flytradewind2';
+const SITE_HOST = 'flytradewind2.sharepoint.com';
+const SITE_PATH = '/sites/ProjectManagement';
+const FILES = {
+  project: 'Project Request Template.xlsx',
+  feature: 'Feature Request Form.xlsx'
+};
+
+// Column mapping — adjust if your actual column headers differ slightly
+const COL_PROJECT = {
+  id: 'Id',
+  date: 'Date of Request',
+  startTime: 'Start time',
+  name: 'Project Name',
+  requestor: 'Requestor Name',
+  dept: 'Department/Team',
+  priority: null,
+  approved: 'Supervisor Approved? (please complete if information is not contained in a separate attached document)',
+  devops: 'DevOps Link',
+  description: 'Brief Description (please complete this field if information is not contained in a separate attached document)',
+  budget: 'Estimated Budget (if applicable) (please complete this field if information is not contained in a separate attached document)'
+};
+
+const COL_FEATURE = {
+  id: 'Id',
+  date: 'Start time',
+  startTime: 'Start time',
+  name: 'What (A clear description of what the feature should enable users to do)',
+  requestor: 'Point of contact',
+  dept: 'Department Requesting',
+  priority: 'Priority',
+  approved: 'Supervisor Approved?',
+  ticket: 'Ticket',
+  status: 'Status',
+  system: 'System/Application (if known) where feature is requested1',
+  who: 'Who (intended users of this feature - specific roles or groups)',
+  why: 'Why (Explanation of the anticipated ROI or benefit from implementing this feature)',
+  budget: 'Budget? (has a budget allocation been confirmed?)',
+  timeline: 'Requested Timeline'
+};
+
+// ─── MSAL ───────────────────────────────────────────────────────────────────
+const msalConfig = {
+  auth: {
+    clientId: 'ad589b95-f782-4fda-b073-a3325b7ca99c',
+    authority: `https://login.microsoftonline.com/${TENANT}.onmicrosoft.com`,
+    redirectUri: 'https://wonderful-pond-0e4c3cc10.1.azurestaticapps.net/'
+  },
+  cache: { cacheLocation: 'sessionStorage' }
+};
+const msalInstance = new msal.PublicClientApplication(msalConfig);
+const SCOPES = ['Sites.Read.All', 'Files.Read.All'];
+
+let allRows = [];
+let statusOverrides = {};
+
+// ─── AUTH ────────────────────────────────────────────────────────────────────
+async function signIn() {
+  try {
+    const res = await msalInstance.loginPopup({ scopes: SCOPES });
+    msalInstance.setActiveAccount(res.account);
+    showApp(res.account);
+    await loadData();
+  } catch(e) {
+    showError('Sign-in failed: ' + e.message);
+  }
+}
+
+async function getToken() {
+  const account = msalInstance.getActiveAccount();
+  if (!account) throw new Error('Not signed in');
+  const res = await msalInstance.acquireTokenSilent({ scopes: SCOPES, account });
+  return res.accessToken;
+}
+
+function showApp(account) {
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  const name = account.name || account.username;
+  const initials = name.split(' ').map(p=>p[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('user-name').textContent = name;
+  document.getElementById('user-initials').textContent = initials;
+}
+
+// ─── GRAPH API ───────────────────────────────────────────────────────────────
+async function graphGet(url) {
+  const token = await getToken();
+  const r = await fetch(`https://graph.microsoft.com/v1.0${url}`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!r.ok) throw new Error(`Graph API error ${r.status}: ${r.statusText}`);
+  return r.json();
+}
+
+async function getSiteId() {
+  const data = await graphGet(`/sites/${SITE_HOST}:${SITE_PATH}`);
+  return data.id;
+}
+
+async function getDriveId(siteId) {
+  const data = await graphGet(`/sites/${siteId}/drives`);
+  // Use the default "Documents" drive
+  const drive = data.value.find(d => d.name === 'Documents' || d.driveType === 'documentLibrary');
+  return (drive || data.value[0]).id;
+}
+
+async function getFileId(driveId, fileName) {
+  const data = await graphGet(`/drives/${driveId}/root/search(q='${encodeURIComponent(fileName)}')`);
+  const match = data.value.find(f => f.name === fileName);
+  if (!match) throw new Error(`File not found: ${fileName}`);
+  return match.id;
+}
+
+async function getSheetData(driveId, fileId) {
+  // Get worksheets
+  const sheets = await graphGet(`/drives/${driveId}/items/${fileId}/workbook/worksheets`);
+  const sheetName = encodeURIComponent(sheets.value[0].name);
+  // Get used range
+  const range = await graphGet(`/drives/${driveId}/items/${fileId}/workbook/worksheets/${sheetName}/usedRange`);
+  return range;
+}
+
+function rangeToObjects(range) {
+  if (!range.values || range.values.length < 2) return [];
+  const headers = range.values[0].map(h => (h || '').toString().trim());
+  return range.values.slice(1).map((row, i) => {
+    const obj = { _rowIndex: i + 1 };
+    headers.forEach((h, j) => { obj[h] = row[j] !== undefined ? row[j] : ''; });
+    return obj;
+  }).filter(r => Object.values(r).some(v => v !== '' && v !== null));
+}
+
+// ─── LOAD DATA ───────────────────────────────────────────────────────────────
+async function loadData() {
+  showLoading(true);
+  clearError();
+  try {
+    const siteId = await getSiteId();
+    const driveId = await getDriveId(siteId);
+
+    const [projFileId, featFileId] = await Promise.all([
+      getFileId(driveId, FILES.project),
+      getFileId(driveId, FILES.feature)
+    ]);
+
+    const [projRange, featRange] = await Promise.all([
+      getSheetData(driveId, projFileId),
+      getSheetData(driveId, featFileId)
+    ]);
+
+    const projRows = rangeToObjects(projRange).map(r => normalizeProject(r));
+    const featRows = rangeToObjects(featRange).map(r => normalizeFeature(r));
+
+    allRows = [...projRows, ...featRows].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    // Preserve any local status overrides
+    allRows.forEach(r => {
+      if (!statusOverrides[r._uid]) statusOverrides[r._uid] = r.status;
+    });
+
+    document.getElementById('last-updated').textContent = 'Last refreshed ' + new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    renderMetrics();
+    renderTable();
+  } catch(e) {
+    showError('Could not load data: ' + e.message + '. Check that the Azure App ID is configured and you have access to both files.');
+  }
+  showLoading(false);
+}
+
+function normalizeProject(r) {
+  const dateRaw = r[COL_PROJECT.date] || r[COL_PROJECT.startTime] || '';
+  return {
+    _uid: 'PR-' + (r[COL_PROJECT.id] || Math.random()),
+    type: 'Project Request',
+    id: r[COL_PROJECT.id] || '',
+    name: r[COL_PROJECT.name] || '(Untitled)',
+    requestor: r[COL_PROJECT.requestor] || r['Name'] || '',
+    dept: r[COL_PROJECT.dept] || '',
+    date: parseDate(dateRaw),
+    priority: r[COL_PROJECT.priority] || '',
+    approved: r[COL_PROJECT.approved] || '',
+    status: 'New',
+    devops: r[COL_PROJECT.devops] || '',
+    description: r[COL_PROJECT.description] || '',
+    budget: r[COL_PROJECT.budget] || ''
+  };
+}
+
+function normalizeFeature(r) {
+  const dateRaw = r[COL_FEATURE.date] || r[COL_FEATURE.startTime] || '';
+  return {
+    _uid: 'FR-' + (r[COL_FEATURE.id] || Math.random()),
+    type: 'Feature Request',
+    id: r[COL_FEATURE.id] || '',
+    name: r[COL_FEATURE.name] || '(Untitled)',
+    requestor: r[COL_FEATURE.requestor] || r['Name'] || '',
+    dept: r[COL_FEATURE.dept] || '',
+    date: parseDate(dateRaw),
+    priority: r[COL_FEATURE.priority] || '',
+    approved: r[COL_FEATURE.approved] || '',
+    status: r[COL_FEATURE.status] || 'New',
+    ticket: r[COL_FEATURE.ticket] || '',
+    system: r[COL_FEATURE.system] || '',
+    who: r[COL_FEATURE.who] || '',
+    why: r[COL_FEATURE.why] || '',
+    budget: r[COL_FEATURE.budget] || '',
+    timeline: r[COL_FEATURE.timeline] || ''
+  };
+}
+
+function parseDate(val) {
+  if (!val) return null;
+  if (typeof val === 'number') {
+    // Excel serial date
+    const d = new Date((val - 25569) * 86400 * 1000);
+    return d.toISOString().split('T')[0];
+  }
+  const d = new Date(val);
+  return isNaN(d) ? null : d.toISOString().split('T')[0];
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function isNew(dateStr) {
+  if (!dateStr) return false;
+  return (new Date() - new Date(dateStr)) / (1000 * 60 * 60 * 24) <= 10;
+}
+
+function fmtDate(dateStr) {
+  if (!dateStr) return '—';
+  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function getFiltered() {
+  const search = document.getElementById('search').value.toLowerCase();
+  const type = document.getElementById('f-type').value;
+  const status = document.getElementById('f-status').value;
+  const recency = document.getElementById('f-recency').value;
+  return allRows.filter(r => {
+    if (type && r.type !== type) return false;
+    const s = statusOverrides[r._uid] || r.status;
+    if (status && s !== status) return false;
+    if (recency === 'new' && !isNew(r.date)) return false;
+    if (search && ![r.name, r.dept, r.requestor, String(r.id)].join(' ').toLowerCase().includes(search)) return false;
+    return true;
+  });
+}
+
+function renderMetrics() {
+  document.getElementById('m-total').textContent = allRows.length;
+  document.getElementById('m-new').textContent = allRows.filter(r => isNew(r.date)).length;
+  document.getElementById('m-pending').textContent = allRows.filter(r => {
+    const s = statusOverrides[r._uid] || r.status;
+    return s === 'New' || s === 'In Review';
+  }).length;
+  document.getElementById('m-approved').textContent = allRows.filter(r => (statusOverrides[r._uid] || r.status) === 'Approved').length;
+}
+
+function statusClass(s) {
+  if (s === 'New') return 's-new';
+  if (s === 'In Review') return 's-review';
+  if (s === 'Approved') return 's-approved';
+  if (s === 'Rejected') return 's-rejected';
+  return '';
+}
+
+function priorityClass(p) {
+  const lp = (p || '').toLowerCase();
+  if (lp === 'critical') return 'priority-critical';
+  if (lp === 'high') return 'priority-high';
+  if (lp === 'medium') return 'priority-medium';
+  return 'priority-low';
+}
+
+function approvedHtml(val) {
+  const v = (val || '').toString().toLowerCase();
+  if (v === 'yes' || v === 'true' || v === '1') return '<span class="approved-yes">Yes</span>';
+  if (v === 'no' || v === 'false' || v === '0') return '<span class="approved-no">No</span>';
+  return '<span class="approved-unknown">—</span>';
+}
+
+function renderTable() {
+  const rows = getFiltered();
+  const tbody = document.getElementById('tbody');
+  const stateEl = document.getElementById('table-state');
+  if (allRows.length === 0) {
+    tbody.innerHTML = '';
+    stateEl.style.display = 'block';
+    stateEl.innerHTML = '<div class="icon">📋</div><p>No data loaded yet.</p><div class="sub">Sign in and click Refresh to load your Forms data.</div>';
+    return;
+  }
+  if (rows.length === 0) {
+    tbody.innerHTML = '';
+    stateEl.style.display = 'block';
+    stateEl.innerHTML = '<div class="icon">🔍</div><p>No requests match your filters.</p>';
+    return;
+  }
+  stateEl.style.display = 'none';
+  const STATUSES = ['New', 'In Review', 'Approved', 'Rejected'];
+  tbody.innerHTML = rows.map(r => {
+    const n = isNew(r.date);
+    const s = statusOverrides[r._uid] || r.status;
+    const typeLabel = r.type === 'Project Request' ? 'Project' : 'Feature';
+    const typeClass = r.type === 'Project Request' ? 'badge-project' : 'badge-feature';
+    return `<tr class="${n ? 'is-new' : ''}">
+      <td class="col-dot">${n ? '<span class="new-dot"></span>' : ''}</td>
+      <td class="col-type"><span class="badge ${typeClass}">${typeLabel}</span></td>
+      <td class="col-name">
+        <div class="name-primary">${escHtml(r.name)}</div>
+        <div class="name-secondary">${escHtml(r.requestor)}${r.id ? ' · #' + r.id : ''}</div>
+      </td>
+      <td class="col-dept">${escHtml(r.dept)}</td>
+      <td class="col-date">${fmtDate(r.date)}${n ? '<span class="badge badge-new-entry">New</span>' : ''}</td>
+      <td class="col-priority"><span class="${priorityClass(r.priority)}">${escHtml(r.priority) || '—'}</span></td>
+      <td class="col-approved">${approvedHtml(r.approved)}</td>
+      <td class="col-status">
+        <select class="status-sel ${statusClass(s)}" data-uid="${r._uid}" onchange="changeStatus(this)">
+          ${STATUSES.map(st => `<option value="${st}"${st === s ? ' selected' : ''}>${st}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function changeStatus(el) {
+  statusOverrides[el.dataset.uid] = el.value;
+  el.className = 'status-sel ' + statusClass(el.value);
+  renderMetrics();
+}
+
+function escHtml(str) {
+  return (str || '').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── UI HELPERS ───────────────────────────────────────────────────────────────
+function showLoading(v) {
+  document.getElementById('loading-bar').style.display = v ? 'block' : 'none';
+}
+function showError(msg) {
+  const el = document.getElementById('error-banner');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function clearError() {
+  document.getElementById('error-banner').style.display = 'none';
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+(async () => {
+  await msalInstance.initialize();
+  const accounts = msalInstance.getAllAccounts();
+  if (accounts.length > 0) {
+    msalInstance.setActiveAccount(accounts[0]);
+    showApp(accounts[0]);
+    await loadData();
+  }
+})();
+</script>
+</body>
+</html>
